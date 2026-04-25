@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>NGDS — Process Mapper · Voz</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #f0f4f9;
+  --surface: #ffffff;
+  --surface2:#f7f9fc;
+  --surface3:#eef2f7;
+  --border:  #d4dde8;
+  --accent:  #0047CC;
+  --accent2: #0090FF;
+  --accent3: #003399;
+  --red:     #e53e3e;
+  --muted:   #8fa3bc;
+  --text:    #1a2740;
+  --text2:   #4a6080;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;display:flex;flex-direction:column;height:100dvh;}
+
+header{background:var(--accent3);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.logo h1{font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800;letter-spacing:-1px;color:#fff;}
+.logo h1 .ai{color:var(--accent2);}
+.logo sub{display:block;font-size:.46rem;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.45);margin-top:1px;}
+.pills{display:flex;gap:5px;}
+.pill{width:28px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);transition:background .4s;}
+.pill.active{background:var(--accent2);}
+.pill.done{background:rgba(255,255,255,.65);}
+
+.tabs{display:flex;background:var(--surface);border-bottom:2px solid var(--border);flex-shrink:0;overflow-x:auto;scrollbar-width:none;box-shadow:0 1px 4px rgba(0,47,100,.06);}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{flex-shrink:0;padding:10px 13px;font-size:.53rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s;margin-bottom:-2px;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600;}
+
+.content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.content::-webkit-scrollbar{display:none;}
+.tab-pane{display:none;padding:14px;}
+.tab-pane.active{display:block;}
+
+/* messages */
+.messages{display:flex;flex-direction:column;gap:10px;padding-bottom:8px;}
+.msg{display:flex;flex-direction:column;gap:3px;animation:up .3s ease;}
+@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg-lbl{font-size:.46rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:0 2px;}
+.bubble{padding:10px 13px;border-radius:8px;font-size:.72rem;line-height:1.65;}
+.msg.bot .bubble{background:#fff;border:1px solid var(--border);border-left:3px solid var(--accent);color:var(--text);box-shadow:0 1px 4px rgba(0,47,100,.07);}
+.msg.usr{align-items:flex-end;}
+.msg.usr .bubble{background:var(--accent);color:#fff;max-width:88%;box-shadow:0 2px 8px rgba(0,71,204,.25);}
+.transcript-box{background:#fff;border:1px solid var(--accent2);border-radius:8px;padding:10px 13px;font-size:.68rem;color:var(--accent);font-style:italic;min-height:36px;display:none;box-shadow:0 1px 6px rgba(0,144,255,.12);margin-bottom:6px;}
+.dots{display:flex;gap:4px;padding:10px 13px;background:#fff;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;width:fit-content;box-shadow:0 1px 4px rgba(0,47,100,.07);}
+.dots span{width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.3;animation:blink 1.2s infinite;}
+.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+
+/* voice bar */
+.vbar{flex-shrink:0;background:#fff;border-top:2px solid var(--border);padding:12px 16px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -2px 12px rgba(0,47,100,.08);}
+.vstatus{display:flex;align-items:center;justify-content:space-between;}
+.vlbl{font-size:.5rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.vstate{font-size:.58rem;letter-spacing:1px;color:var(--text2);transition:color .3s;}
+.vstate.listening{color:var(--red);font-weight:600;}
+.vstate.processing{color:var(--accent2);}
+
+.waveform{display:flex;align-items:center;justify-content:center;gap:3px;height:24px;opacity:0;transition:opacity .3s;}
+.waveform.on{opacity:1;}
+.wbar{width:3px;border-radius:2px;background:var(--accent);height:4px;transition:height .1s;}
+
+.mic-row{display:flex;align-items:center;justify-content:center;gap:20px;}
+.mic-meta{text-align:center;flex:1;}
+.mml{font-size:.48rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+.mmv{font-size:.65rem;color:var(--text2);}
+.mmv.accent{color:var(--accent);font-weight:700;font-family:'Syne',sans-serif;}
+
+.mic-btn{width:76px;height:76px;border-radius:50%;border:3px solid var(--accent);background:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;flex-shrink:0;box-shadow:0 4px 16px rgba(0,71,204,.35);-webkit-user-select:none;user-select:none;}
+.mic-btn:active{transform:scale(.93);}
+.mic-btn.listening{background:var(--red);border-color:var(--red);animation:pulse 1.4s ease infinite;}
+.mic-btn.processing{background:var(--accent2);border-color:var(--accent2);box-shadow:0 4px 16px rgba(0,144,255,.4);}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,62,62,.45)}70%{box-shadow:0 0 0 18px rgba(229,62,62,0)}100%{box-shadow:0 0 0 0 rgba(229,62,62,0)}}
+.mic-icon{font-size:1.8rem;user-select:none;}
+.mic-hint{font-size:.56rem;color:var(--muted);letter-spacing:.5px;text-align:center;line-height:1.5;}
+.mic-hint b{color:var(--accent);}
+
+.err{background:#fff5f5;border:1px solid #feb2b2;border-radius:8px;padding:10px 13px;margin-bottom:10px;font-size:.64rem;color:var(--red);line-height:1.6;display:none;}
+
+/* flow */
+.flow-wrap{display:flex;flex-direction:column;}
+.flow-step{display:flex;gap:10px;align-items:flex-start;}
+.fline{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:30px;}
+.fnode{width:30px;height:30px;border-radius:6px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:.7rem;font-weight:700;flex-shrink:0;box-shadow:0 2px 6px rgba(0,71,204,.3);}
+.fconn{width:2px;flex:1;min-height:14px;background:linear-gradient(to bottom,var(--accent),var(--border));opacity:.4;}
+.fcard{flex:1;background:#fff;border:1px solid var(--border);border-radius:8px;padding:11px 13px;margin-bottom:6px;animation:up .4s ease;box-shadow:0 1px 6px rgba(0,47,100,.07);}
+.ftitle{font-family:'Syne',sans-serif;font-size:.78rem;font-weight:700;color:var(--text);margin-bottom:5px;}
+.fmeta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:5px;}
+.fmi{display:flex;flex-direction:column;gap:1px;}
+.fml{font-size:.44rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.fmv{font-size:.63rem;color:var(--accent2);font-weight:500;}
+.fdesc{font-size:.62rem;color:var(--text2);line-height:1.5;}
+.btag{display:inline-block;background:#fff5f5;border:1px solid #feb2b2;color:var(--red);font-size:.44rem;letter-spacing:1.5px;text-transform:uppercase;padding:2px 7px;border-radius:4px;margin-top:5px;}
+
+/* times */
+.ttbl{width:100%;border-collapse:collapse;font-size:.65rem;}
+.ttbl th{text-align:left;font-size:.46rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:7px 8px;border-bottom:2px solid var(--border);}
+.ttbl td{padding:9px 8px;border-bottom:1px solid var(--surface3);vertical-align:top;}
+.ttbl tr:hover td{background:var(--surface2);}
+.tbadge{display:inline-block;background:var(--surface3);border:1px solid var(--border);padding:2px 8px;border-radius:4px;font-size:.58rem;color:var(--accent2);}
+.trow td{border-top:2px solid var(--border);color:var(--accent);font-family:'Syne',sans-serif;font-weight:700;}
+
+/* sme */
+.sme-intro{background:var(--surface2);border:1px solid var(--border);border-left:4px solid var(--accent2);padding:12px 14px;margin-bottom:14px;border-radius:0 8px 8px 0;font-size:.65rem;color:var(--text2);line-height:1.6;}
+.icard{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px;animation:up .3s ease;box-shadow:0 1px 4px rgba(0,47,100,.06);}
+.ihdr{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.inum{width:22px;height:22px;background:var(--accent2);color:#fff;border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:.6rem;font-weight:700;flex-shrink:0;}
+.ititle{font-family:'Syne',sans-serif;font-size:.72rem;font-weight:700;color:var(--text);}
+.ibody{font-size:.63rem;color:var(--text2);line-height:1.5;}
+.apill{display:inline-block;background:#ebf5ff;border:1px solid #bee3f8;color:var(--accent);font-size:.48rem;letter-spacing:1.5px;text-transform:uppercase;padding:3px 8px;border-radius:4px;margin-top:7px;}
+
+/* agents */
+.acard{background:#fff;border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:8px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,47,100,.08);animation:up .4s ease;}
+.ahdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.aname{font-family:'Syne',sans-serif;font-size:.82rem;font-weight:700;color:var(--accent);}
+.atype{font-size:.46rem;letter-spacing:2px;text-transform:uppercase;color:var(--accent2);background:#ebf5ff;border:1px solid #bee3f8;padding:2px 8px;border-radius:4px;}
+.adesc{font-size:.63rem;color:var(--text2);line-height:1.5;margin-bottom:8px;}
+.atrig{display:flex;align-items:flex-start;gap:6px;font-size:.6rem;color:var(--text2);margin-bottom:3px;}
+.atrig::before{content:'→';color:var(--accent);flex-shrink:0;}
+
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 20px;gap:10px;color:var(--muted);}
+.empty .ico{font-size:2.2rem;opacity:.3;}
+.empty p{font-size:.56rem;letter-spacing:2px;text-transform:uppercase;text-align:center;line-height:1.7;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <h1>NGDS<span class="ai">.ai</span></h1>
+    <sub>Process Mapper · Voz</sub>
+  </div>
+  <div class="pills">
+    <div class="pill active" id="p1"></div>
+    <div class="pill" id="p2"></div>
+    <div class="pill" id="p3"></div>
+    <div class="pill" id="p4"></div>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="go('chat')">💬 Chat</div>
+  <div class="tab" onclick="go('flow')">🗺 Mapa</div>
+  <div class="tab" onclick="go('times')">⏱ Tiempos</div>
+  <div class="tab" onclick="go('sme')">🧠 Mejoras</div>
+  <div class="tab" onclick="go('agents')">🤖 Agentes</div>
+</div>
+
+<div class="content" id="content">
+  <div class="tab-pane active" id="tab-chat">
+    <div class="err" id="err"></div>
+    <div class="messages" id="msgs">
+      <div class="msg bot">
+        <span class="msg-lbl">NGDS Process Mapper</span>
+        <div class="bubble">¡Hola Leandro! 👋<br><br>Toca y <b>mantén presionado</b> el botón azul, habla el proceso que quieres mapear. Cuando termines, suéltalo.<br><br><em style="color:var(--text2)">"Cuando llega un ticket del cliente, primero lo revisa el PM, luego lo asigna..."</em><br><br>Voy construyendo el mapa mientras hablas. ¡Empieza!</div>
+      </div>
+    </div>
+    <div class="transcript-box" id="tlive">🎙 Escuchando...</div>
+  </div>
+
+  <div class="tab-pane" id="tab-flow">
+    <div class="empty" id="flow-e"><div class="ico">🗺</div><p>El mapa aparece aquí<br>mientras describes</p></div>
+    <div class="flow-wrap" id="flow-w" style="display:none"></div>
+  </div>
+
+  <div class="tab-pane" id="tab-times">
+    <div class="empty" id="times-e"><div class="ico">⏱</div><p>Los tiempos se calculan<br>automáticamente</p></div>
+    <div id="times-w" style="display:none">
+      <table class="ttbl"><thead><tr><th>#</th><th>Paso</th><th>Resp.</th><th>Tiempo</th></tr></thead><tbody id="tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="tab-pane" id="tab-sme">
+    <div class="empty" id="sme-e"><div class="ico">🧠</div><p>Mejoras detectadas<br>tras el primer mapa</p></div>
+    <div id="sme-w" style="display:none">
+      <div class="sme-intro">Oportunidades de mejora identificadas como experto SME. Valida con tu equipo cuáles implementar primero.</div>
+      <div id="sme-c"></div>
+    </div>
+  </div>
+
+  <div class="tab-pane" id="tab-agents">
+    <div class="empty" id="ag-e"><div class="ico">🤖</div><p>Agentes IA propuestos<br>tras validar mejoras</p></div>
+    <div id="ag-w" style="display:none"><div id="ag-c"></div></div>
+  </div>
+</div>
+
+<div class="vbar">
+  <div class="vstatus">
+    <span class="vlbl">// Control de voz</span>
+    <span class="vstate" id="vstate">Listo para escuchar</span>
+  </div>
+  <div class="waveform" id="wf">
+    <div class="wbar" id="w1"></div><div class="wbar" id="w2"></div><div class="wbar" id="w3"></div>
+    <div class="wbar" id="w4"></div><div class="wbar" id="w5"></div><div class="wbar" id="w6"></div>
+    <div class="wbar" id="w7"></div><div class="wbar" id="w8"></div><div class="wbar" id="w9"></div>
+  </div>
+  <div class="mic-row">
+    <div class="mic-meta"><div class="mml">Proceso</div><div class="mmv" id="pname">—</div></div>
+    <div class="mic-btn" id="mbtn"
+      ontouchstart="tStart(event)" ontouchend="tEnd(event)"
+      onmousedown="mDown()" onmouseup="mUp()" onmouseleave="mUp()">
+      <span class="mic-icon" id="mico">🎙️</span>
+    </div>
+    <div class="mic-meta"><div class="mml">Pasos</div><div class="mmv accent" id="scount">0</div></div>
+  </div>
+  <div class="mic-hint" id="mhint"><b>Mantén presionado</b> el botón · suelta para enviar</div>
+</div>
+
+<script>
+const API = "https://api.anthropic.com/v1/messages";
+let hist=[], procData={name:"",steps:[],improvements:[],agents:[]};
+let recog=null, listening=false, processing=false, curText="", wInt=null, speechOK=false;
+
+const SYS=`Eres el asistente de mapeo de procesos de NGDS (Punto a I). El usuario Leandro habla en español colombiano describiendo procesos operativos.
+Responde SOLO en JSON puro sin backticks ni markdown:
+{"message":"Respuesta corta en español. Confirma lo captado, haz UNA pregunta. Máx 3 oraciones.","processName":"nombre o vacío","steps":[{"id":1,"title":"Paso","description":"Qué ocurre","responsible":"Rol","timeMin":5,"timeMax":15,"timeUnit":"min","isBottleneck":false,"bottleneckReason":""}],"improvements":[{"title":"Mejora","description":"Cómo","impact":"alto/medio/bajo","agentCanDo":true,"agentDescription":"Cómo agente lo haría"}],"agents":[{"name":"Nombre","type":"Automation/Notification/Analysis/Decision","description":"Qué hace","triggers":["trigger"]}]}
+Reglas: incluye TODOS los pasos acumulados. Estima tiempos. Detecta cuellos de botella con 3+ pasos. Propón agentes con 4+ pasos.`;
+
+function initSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    showErr("Reconocimiento de voz no disponible. Usa Chrome (Android) o Safari (iPhone iOS 14.5+).");
+    document.getElementById('mbtn').style.opacity='.4';
+    document.getElementById('mbtn').style.pointerEvents='none';
+    return false;
+  }
+  recog=new SR();
+  recog.lang='es-CO'; recog.continuous=false; recog.interimResults=true; recog.maxAlternatives=1;
+
+  recog.onstart=()=>{
+    document.getElementById('tlive').style.display='block';
+    document.getElementById('tlive').textContent='🎙 Escuchando...';
+    startWave(); setVS('listening');
+  };
+  recog.onresult=e=>{
+    let fin='',int='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      e.results[i].isFinal?(fin+=t):(int+=t);
+    }
+    if(fin) curText+=' '+fin;
+    document.getElementById('tlive').textContent=(curText+' '+int).trim()||'🎙 Escuchando...';
+  };
+  recog.onerror=e=>{
+    console.warn('SR error:',e.error);
+    if(e.error==='not-allowed') showErr("Permiso de micrófono denegado. Ve a Ajustes del navegador → permisos → micrófono → permitir para esta página.");
+    else if(e.error==='network') showErr("Error de red. Verifica tu conexión.");
+    else if(e.error==='no-speech'){
+      document.getElementById('tlive').textContent='No escuché nada, intenta de nuevo.';
+      setTimeout(()=>document.getElementById('tlive').style.display='none',2000);
+    }
+    stopWave(); resetMic();
+  };
+  recog.onend=()=>{
+    stopWave();
+    if(listening){ listening=false; finish(); }
+  };
+  speechOK=true; return true;
+}
+
+function tStart(e){e.preventDefault();startL();}
+function tEnd(e){e.preventDefault();stopL();}
+function mDown(){startL();}
+function mUp(){stopL();}
+
+function startL(){
+  if(processing) return;
+  if(!speechOK&&!initSpeech()) return;
+  if(!speechOK) return;
+  curText=''; listening=true;
+  document.getElementById('mbtn').className='mic-btn listening';
+  document.getElementById('mico').textContent='🔴';
+  document.getElementById('mhint').innerHTML='<b>Suelta</b> cuando termines de hablar';
+  try{ recog.abort(); }catch(e){}
+  setTimeout(()=>{ try{ recog.start(); }catch(e){ setTimeout(()=>{ try{recog.start();}catch(e2){} },400); } },150);
+}
+
+function stopL(){
+  if(!listening) return;
+  listening=false;
+  try{ recog.stop(); }catch(e){}
+}
+
+function finish(){
+  document.getElementById('tlive').style.display='none';
+  const t=curText.trim();
+  if(t.length>2){ sendAI(t); }
+  else{
+    document.getElementById('tlive').textContent='No entendí, intenta de nuevo.';
+    document.getElementById('tlive').style.display='block';
+    setTimeout(()=>document.getElementById('tlive').style.display='none',2000);
+    resetMic();
+  }
+}
+
+function startWave(){
+  document.getElementById('wf').className='waveform on';
+  wInt=setInterval(()=>{ for(let i=1;i<=9;i++){ const b=document.getElementById('w'+i); if(b) b.style.height=(Math.random()*18+3)+'px'; } },100);
+}
+function stopWave(){ clearInterval(wInt); document.getElementById('wf').className='waveform'; }
+
+function setVS(s){
+  const el=document.getElementById('vstate');
+  if(s==='listening'){el.textContent='● Escuchando...';el.className='vstate listening';}
+  else if(s==='processing'){el.textContent='◌ Procesando...';el.className='vstate processing';}
+  else{el.textContent='Listo para escuchar';el.className='vstate';}
+}
+
+function resetMic(){
+  processing=false; listening=false;
+  document.getElementById('mbtn').className='mic-btn';
+  document.getElementById('mico').textContent='🎙️';
+  document.getElementById('mhint').innerHTML='<b>Mantén presionado</b> el botón · suelta para enviar';
+  setVS('idle');
+}
+
+async function sendAI(text){
+  processing=true;
+  document.getElementById('mbtn').className='mic-btn processing';
+  document.getElementById('mico').textContent='⏳';
+  setVS('processing');
+  addM('usr',text); hist.push({role:'user',content:text}); go('chat');
+  addM('bot',null,true);
+  try{
+    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:2000,system:SYS,messages:hist})});
+    const data=await res.json(); rmTyping();
+    const raw=data.content.map(b=>b.text||'').join('');
+    let p; try{ p=JSON.parse(raw.replace(/```json|```/g,'').trim()); }catch(e){ p={message:raw,steps:[],improvements:[],agents:[],processName:""}; }
+    hist.push({role:'assistant',content:raw});
+    addM('bot',p.message); speak(p.message);
+    if(p.processName){ procData.name=p.processName; document.getElementById('pname').textContent=p.processName; }
+    if(p.steps?.length){ procData.steps=p.steps; rFlow(p.steps); rTimes(p.steps); document.getElementById('scount').textContent=p.steps.length; phase(2); }
+    if(p.improvements?.length){ procData.improvements=p.improvements; rSME(p.improvements); phase(3); }
+    if(p.agents?.length){ procData.agents=p.agents; rAgents(p.agents); phase(4); }
+  }catch(e){ rmTyping(); addM('bot','Error de conexión. Intenta de nuevo.'); console.error(e); }
+  resetMic();
+}
+
+function speak(t){
+  if(!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='es-CO'; u.rate=1.05;
+  const v=speechSynthesis.getVoices();
+  const es=v.find(x=>x.lang.startsWith('es'))||v[0];
+  if(es) u.voice=es;
+  speechSynthesis.speak(u);
+}
+
+function rFlow(steps){
+  document.getElementById('flow-e').style.display='none';
+  const w=document.getElementById('flow-w'); w.style.display='flex'; w.innerHTML='';
+  steps.forEach((s,i)=>{
+    const last=i===steps.length-1;
+    const d=document.createElement('div'); d.className='flow-step';
+    d.innerHTML=`<div class="fline"><div class="fnode">${s.id}</div>${!last?'<div class="fconn"></div>':''}</div>
+    <div class="fcard"><div class="ftitle">${s.title}</div>
+    <div class="fmeta"><div class="fmi"><span class="fml">Responsable</span><span class="fmv">${s.responsible}</span></div><div class="fmi"><span class="fml">Tiempo</span><span class="fmv">${s.timeMin}–${s.timeMax} ${s.timeUnit}</span></div></div>
+    <div class="fdesc">${s.description}</div>${s.isBottleneck?`<div class="btag">⚠ Cuello · ${s.bottleneckReason}</div>`:''}</div>`;
+    w.appendChild(d);
+  });
+}
+
+function rTimes(steps){
+  document.getElementById('times-e').style.display='none';
+  document.getElementById('times-w').style.display='block';
+  const tb=document.getElementById('tbody'); tb.innerHTML='';
+  let mn=0,mx=0;
+  steps.forEach(s=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="color:var(--muted)">${s.id}</td><td>${s.title}${s.isBottleneck?'<span style="color:var(--red)"> ●</span>':''}</td><td style="color:var(--text2);font-size:.59rem">${s.responsible}</td><td><span class="tbadge">${s.timeMin}–${s.timeMax} ${s.timeUnit}</span></td>`;
+    tb.appendChild(tr); mn+=Number(s.timeMin)||0; mx+=Number(s.timeMax)||0;
+  });
+  const tot=document.createElement('tr'); tot.className='trow';
+  tot.innerHTML=`<td colspan="3">TOTAL</td><td><span class="tbadge" style="color:var(--accent);border-color:var(--accent)">${mn}–${mx} ${steps[0]?.timeUnit||'min'}</span></td>`;
+  tb.appendChild(tot);
+}
+
+function rSME(imps){
+  document.getElementById('sme-e').style.display='none';
+  document.getElementById('sme-w').style.display='block';
+  const c=document.getElementById('sme-c'); c.innerHTML='';
+  const cl={alto:'#e53e3e',medio:'#dd6b20',bajo:'#2b6cb0'};
+  imps.forEach((imp,i)=>{
+    const d=document.createElement('div'); d.className='icard';
+    d.innerHTML=`<div class="ihdr"><div class="inum">${i+1}</div><div class="ititle">${imp.title}</div><span style="margin-left:auto;font-size:.46rem;letter-spacing:2px;text-transform:uppercase;color:${cl[imp.impact]||'#666'}">${imp.impact}</span></div>
+    <div class="ibody">${imp.description}</div>${imp.agentCanDo?`<div class="apill">🤖 ${imp.agentDescription}</div>`:''}`;
+    c.appendChild(d);
+  });
+}
+
+function rAgents(agents){
+  document.getElementById('ag-e').style.display='none';
+  document.getElementById('ag-w').style.display='block';
+  const c=document.getElementById('ag-c'); c.innerHTML='';
+  agents.forEach(a=>{
+    const d=document.createElement('div'); d.className='acard';
+    d.innerHTML=`<div class="ahdr"><div class="aname">⬡ ${a.name}</div><div class="atype">${a.type}</div></div>
+    <div class="adesc">${a.description}</div>${(a.triggers||[]).map(t=>`<div class="atrig">${t}</div>`).join('')}`;
+    c.appendChild(d);
+  });
+}
+
+function addM(role,text,typing=false){
+  const c=document.getElementById('msgs');
+  const d=document.createElement('div'); d.className=`msg ${role}`;
+  if(typing){ d.id='tping'; d.innerHTML=`<span class="msg-lbl">NGDS Process Mapper</span><div class="dots"><span></span><span></span><span></span></div>`; }
+  else{ d.innerHTML=`<span class="msg-lbl">${role==='bot'?'NGDS Process Mapper':'Leandro'}</span><div class="bubble">${(text||'').replace(/\n/g,'<br>')}</div>`; }
+  c.appendChild(d);
+  document.getElementById('content').scrollTop=99999;
+}
+function rmTyping(){ const t=document.getElementById('tping'); if(t) t.remove(); }
+
+function go(id){
+  const ids=['chat','flow','times','sme','agents'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.className='tab'+(ids[i]===id?' active':''));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.className='tab-pane');
+  document.getElementById('tab-'+id).className='tab-pane active';
+  document.getElementById('content').scrollTop=0;
+}
+
+function phase(n){ for(let i=1;i<=4;i++){ const p=document.getElementById('p'+i); p.className='pill'+(i<n?' done':i===n?' active':''); } }
+
+function showErr(msg){ const e=document.getElementById('err'); e.textContent='⚠ '+msg; e.style.display='block'; }
+
+window.addEventListener('load',()=>{
+  initSpeech();
+  if(window.speechSynthesis){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices(); }
+  // Request mic permission proactively
+  navigator.mediaDevices?.getUserMedia({audio:true})
+    .then(s=>s.getTracks().forEach(t=>t.stop()))
+    .catch(()=>showErr("Permiso de micrófono denegado. Actívalo en Ajustes del navegador."));
+});
+</script>
+</body>
+</html>
